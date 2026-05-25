@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Clash Royale 3D - Уровни и мосты</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Arial', sans-serif; user-select: none; }
+        
+        #ui {
+            position: absolute; bottom: 20px; left: 0; right: 0;
+            display: flex; justify-content: center; gap: 15px;
+            padding: 15px; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px);
+            border-radius: 20px; margin: 0 auto; width: fit-content;
+            z-index: 10; border: 2px solid #55aaff; box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+        
+        .card {
+            width: 70px; height: 90px; background: linear-gradient(180deg, #4488ff, #113388);
+            border-radius: 12px; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; cursor: pointer;
+            transition: all 0.2s; border: 2px solid #112244; box-shadow: 0 6px 0 #001133;
+            color: white; font-weight: bold; text-shadow: 1px 1px 2px black; position: relative;
+        }
+        
+        .card:hover { transform: translateY(-5px); filter: brightness(1.2); }
+        .card.selected { border-color: #55ff55; box-shadow: 0 6px 0 #228822; transform: translateY(-10px); }
+        .card.disabled { filter: grayscale(1) brightness(0.5); pointer-events: none; }
+        
+        .card-emoji { font-size: 32px; }
+        .card-name { font-size: 11px; background: rgba(0,0,0,0.5); padding: 2px 6px; border-radius: 10px; margin-top: 5px; }
+        .card-cost {
+            position: absolute; top: -10px; left: -10px;
+            background: #eebbff; color: #330066; border-radius: 50%;
+            width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
+            font-weight: bold; font-size: 14px; border: 2px solid #aa44ff; box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        
+        #scoreboard {
+            position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.8);
+            padding: 10px; border-radius: 10px; color: white; font-size: 14px;
+            pointer-events: none; z-index: 10; border: 2px solid #55aaff;
+            display: flex; flex-direction: column; gap: 5px;
+        }
+        
+        .tower-status { display: flex; justify-content: space-between; gap: 15px; }
+        .tower-status span { font-weight: bold; color: #ff5555; }
+        .tower-status.player span { color: #55aaff; }
+
+        #winner-message {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9); padding: 30px 50px; border-radius: 20px;
+            color: white; font-size: 40px; font-weight: bold; text-align: center;
+            border: 4px solid gold; z-index: 20; display: none; text-shadow: 2px 2px 0 #000;
+        }
+        
+        #elixir-container {
+            position: absolute; bottom: 130px; left: 50%; transform: translateX(-50%);
+            width: 350px; height: 20px; background: #221133; border-radius: 10px;
+            border: 2px solid #000; z-index: 10; box-shadow: 0 4px 8px rgba(0,0,0,0.6);
+        }
+        
+        #elixir-bar { height: 100%; width: 50%; background: linear-gradient(90deg, #aa44ff, #ff88ff); border-radius: 8px; transition: width 0.2s linear; }
+        #elixir-text { position: absolute; width: 100%; text-align: center; top: 2px; color: white; font-size: 14px; font-weight: bold; text-shadow: 1px 1px 0 #000; }
+        
+        .instruction {
+            position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.7);
+            color: white; padding: 10px; border-radius: 10px; font-size: 13px; max-width: 220px; z-index: 10;
+        }
+
+        #enemy-elixir-indicator {
+            position: absolute; top: 120px; left: 10px; background: rgba(0,0,0,0.8);
+            padding: 5px 12px; border-radius: 20px; color: #ff8888; font-weight: bold;
+            border: 1px solid #ff5555; z-index: 10; font-size: 14px;
+            pointer-events: none;
+        }
+
+        #level-indicator {
+            position: absolute; top: 160px; left: 10px; background: rgba(0,0,0,0.8);
+            padding: 5px 12px; border-radius: 20px; color: #ffd700; font-weight: bold;
+            border: 1px solid #ffd700; z-index: 10; font-size: 14px;
+            pointer-events: none;
+        }
+
+        #invalid-placement-warning {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(255, 0, 0, 0.8); color: white; padding: 10px 20px;
+            border-radius: 10px; font-weight: bold; z-index: 15; display: none;
+            pointer-events: none; font-size: 18px;
+        }
+
+        #pause-button {
+            position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.8); color: white; padding: 8px 20px;
+            border-radius: 20px; border: 2px solid #ffd700; cursor: pointer;
+            font-weight: bold; font-size: 16px; z-index: 25;
+            transition: all 0.2s;
+        }
+        #pause-button:hover {
+            background: rgba(50,50,50,0.9);
+            border-color: #ffaa00;
+        }
+        #pause-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 24; display: none;
+            pointer-events: all;
+        }
+        #pause-text {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: white; font-size: 48px; font-weight: bold; z-index: 25;
+            pointer-events: none; display: none;
+            text-shadow: 2px 2px 4px black;
+        }
+
+        #next-level-button {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, 30px);
+            background: #ffd700; color: #000; padding: 12px 30px;
+            border-radius: 25px; border: none; cursor: pointer;
+            font-weight: bold; font-size: 18px; z-index: 21; display: none;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+        #next-level-button:hover {
+            background: #ffaa00;
+        }
+    </style>
+</head>
+<body>
+    <div id="scoreboard">
+        <div class="tower-status player">🔵 Твоя Королевская: <span id="p-king">100%</span></div>
+        <div class="tower-status player">🔵 Твои Принцессы: <span id="p-prin">100% / 100%</span></div>
+        <hr style="width:100%; border-color:#444">
+        <div class="tower-status">🔴 Враг Королевская: <span id="e-king">100%</span></div>
+        <div class="tower-status">🔴 Враг Принцессы: <span id="e-prin">100% / 100%</span></div>
+    </div>
+    
+    <div id="enemy-elixir-indicator">🤖 Эликсир врага: <span id="enemy-elixir-value">5</span> / 10</div>
+    <div id="level-indicator">⭐ Уровень: <span id="level-number">1</span></div>
+
+    <button id="pause-button">⏸️ ПАУЗА</button>
+    <div id="pause-overlay"></div>
+    <div id="pause-text">⏸️ ПАУЗА</div>
+    <button id="next-level-button">▶ СЛЕДУЮЩИЙ УРОВЕНЬ</button>
+
+    <div class="instruction">
+        🎮 <b>Как играть:</b><br>
+        1. Накопи эликсир.<br>
+        2. Выбери карту внизу.<br>
+        3. Кликни <b>на свою половину поля</b>, чтобы высадить войска.<br>
+        4. Уничтожь Королевскую башню врага!<br>
+        <span style="color:#ffaa00;">🦴 Гигант машет дубиной!</span><br>
+        <span style="color:#55ffff;">💎 Эликсир x2!</span><br>
+        <span style="color:#ffd700;">⭐ Уровни сложности!</span>
+    </div>
+
+    <div id="winner-message"></div>
+    <div id="invalid-placement-warning">❌ Нельзя размещать здесь!</div>
+    
+    <div id="elixir-container">
+        <div id="elixir-bar"></div>
+        <div id="elixir-text">5 / 10</div>
+    </div>
+    
+    <div id="ui">
+        <div class="card" data-type="knight">
+            <div class="card-cost">3</div>
+            <div class="card-emoji">⚔️</div>
+            <div class="card-name">Рыцарь</div>
+        </div>
+        <div class="card" data-type="archer">
+            <div class="card-cost">3</div>
+            <div class="card-emoji">🏹</div>
+            <div class="card-name">Лучница</div>
+        </div>
+        <div class="card" data-type="giant">
+            <div class="card-cost">5</div>
+            <div class="card-emoji">🧟</div>
+            <div class="card-name">Гигант</div>
+        </div>
+        <div class="card" data-type="fireball">
+            <div class="card-cost">4</div>
+            <div class="card-emoji">🔥</div>
+            <div class="card-name">Фаербол</div>
+        </div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+        
+        // --- Состояние паузы и уровней ---
+        let isPaused = false;
+        let currentLevel = 1;
+        let gameEnded = false;
+        
+        // Конфигурация уровней
+        const levelConfig = {
+            1: { 
+                name: "Новичок", 
+                enemyHpMultiplier: 1.0, 
+                enemyDmgMultiplier: 1.0,
+                enemySpawnRate: 2.5,
+                enemyElixirSpeed: 2.8
+            },
+            2: { 
+                name: "Воин", 
+                enemyHpMultiplier: 1.3, 
+                enemyDmgMultiplier: 1.2,
+                enemySpawnRate: 2.0,
+                enemyElixirSpeed: 2.5
+            },
+            3: { 
+                name: "Герой", 
+                enemyHpMultiplier: 1.6, 
+                enemyDmgMultiplier: 1.4,
+                enemySpawnRate: 1.5,
+                enemyElixirSpeed: 2.2
+            },
+            4: { 
+                name: "Легенда", 
+                enemyHpMultiplier: 2.0, 
+                enemyDmgMultiplier: 1.7,
+                enemySpawnRate: 1.2,
+                enemyElixirSpeed: 1.8
+            },
+            5: { 
+                name: "Кошмар", 
+                enemyHpMultiplier: 2.5, 
+                enemyDmgMultiplier: 2.0,
+                enemySpawnRate: 0.9,
+                enemyElixirSpeed: 1.4
+            }
+        };
+        
+        // --- Сцена и Камера ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB);
+        scene.fog = new THREE.Fog(0x87CEEB, 25, 70);
+        
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 22, 22);
+        camera.lookAt(0, 0, 0);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+        
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+        
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.maxPolarAngle = Math.PI / 2.2;
+        controls.minDistance = 15;
+        controls.maxDistance = 40;
+        controls.target.set(0, 0, 0);
+
+        // --- Освещение ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(15, 25, 15);
+        dirLight.castShadow = true;
+        dirLight.shadow.camera.left = -30; dirLight.shadow.camera.right = 30;
+        dirLight.shadow.camera.top = 30; dirLight.shadow.camera.bottom = -30;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        scene.add(dirLight);
+
+        // --- ОКРУЖЕНИЕ ---
+        const bigGroundGeo = new THREE.PlaneGeometry(40, 50);
+        const bigGroundMat = new THREE.MeshStandardMaterial({ 
+            color: 0x5D8A3C,
+            roughness: 0.9,
+            metalness: 0.1
+        });
+        const bigGround = new THREE.Mesh(bigGroundGeo, bigGroundMat);
+        bigGround.rotation.x = -Math.PI / 2;
+        bigGround.position.y = -0.05;
+        bigGround.receiveShadow = true;
+        scene.add(bigGround);
+
+        const wastelandGeo = new THREE.PlaneGeometry(8, 50);
+        const wastelandMat = new THREE.MeshStandardMaterial({ 
+            color: 0x8B7355,
+            roughness: 0.9,
+            metalness: 0.1
+        });
+        const wastelandLeft = new THREE.Mesh(wastelandGeo, wastelandMat);
+        wastelandLeft.rotation.x = -Math.PI / 2;
+        wastelandLeft.position.set(-20, -0.03, 0);
+        wastelandLeft.receiveShadow = true;
+        scene.add(wastelandLeft);
+        const wastelandRight = new THREE.Mesh(wastelandGeo, wastelandMat);
+        wastelandRight.rotation.x = -Math.PI / 2;
+        wastelandRight.position.set(20, -0.03, 0);
+        wastelandRight.receiveShadow = true;
+        scene.add(wastelandRight);
+
+        const forestGeo = new THREE.PlaneGeometry(40, 10);
+        const forestMat = new THREE.MeshStandardMaterial({ color: 0x2D5A1E, roughness: 0.8 });
+        const forestBack = new THREE.Mesh(forestGeo, forestMat);
+        forestBack.rotation.x = -Math.PI / 2;
+        forestBack.position.set(0, -0.03, -25);
+        forestBack.receiveShadow = true;
+        scene.add(forestBack);
+        const forestFront = new THREE.Mesh(forestGeo, forestMat);
+        forestFront.rotation.x = -Math.PI / 2;
+        forestFront.position.set(0, -0.03, 25);
+        forestFront.receiveShadow = true;
+        scene.add(forestFront);
+
+        function createTree(x, z, scale = 1) {
+            const treeGroup = new THREE.Group();
+            const trunkGeo = new THREE.CylinderGeometry(0.15 * scale, 0.2 * scale, 1.5 * scale, 6);
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8B4513, roughness: 0.8 });
+            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+            trunk.position.y = 0.75 * scale;
+            trunk.castShadow = true;
+            trunk.receiveShadow = true;
+            treeGroup.add(trunk);
+            for (let i = 0; i < 3; i++) {
+                const crownGeo = new THREE.ConeGeometry(0.6 * scale - i * 0.15, 0.8 * scale, 8);
+                const crownMat = new THREE.MeshStandardMaterial({ 
+                    color: new THREE.Color().setHSL(0.25 + Math.random() * 0.1, 0.8, 0.2 + i * 0.1),
+                    roughness: 0.7
+                });
+                const crown = new THREE.Mesh(crownGeo, crownMat);
+                crown.position.y = 1.3 * scale + i * 0.5 * scale;
+                crown.castShadow = true;
+                crown.receiveShadow = true;
+                treeGroup.add(crown);
+            }
+            treeGroup.position.set(x, 0, z);
+            scene.add(treeGroup);
+        }
+
+        for (let i = 0; i < 40; i++) {
+            createTree((Math.random() - 0.5) * 20, -20 + Math.random() * 10, 0.8 + Math.random() * 1.5);
+            createTree((Math.random() - 0.5) * 20, 20 + Math.random() * 10, 0.8 + Math.random() * 1.5);
+        }
+
+        function createDeadTree(x, z) {
+            const treeGroup = new THREE.Group();
+            const trunkGeo = new THREE.CylinderGeometry(0.1, 0.15, 1.2, 5);
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x696969, roughness: 0.9 });
+            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+            trunk.position.y = 0.6;
+            trunk.castShadow = true;
+            treeGroup.add(trunk);
+            for (let i = 0; i < 3; i++) {
+                const branchGeo = new THREE.CylinderGeometry(0.03, 0.05, 0.4, 4);
+                const branch = new THREE.Mesh(branchGeo, trunkMat);
+                branch.position.y = 0.8 + i * 0.3;
+                branch.rotation.z = (Math.random() - 0.5) * 1.5;
+                branch.rotation.x = (Math.random() - 0.5) * 1.5;
+                branch.castShadow = true;
+                treeGroup.add(branch);
+            }
+            treeGroup.position.set(x, 0, z);
+            scene.add(treeGroup);
+        }
+
+        for (let i = 0; i < 15; i++) {
+            const x = Math.random() > 0.5 ? -17 + Math.random() * 2 : 17 - Math.random() * 2;
+            createDeadTree(x, (Math.random() - 0.5) * 25);
+        }
+
+        function createRock(x, z, scale = 1) {
+            const rockGeo = new THREE.DodecahedronGeometry(0.3 * scale, 0);
+            const rockMat = new THREE.MeshStandardMaterial({ color: 0x808080, roughness: 0.8 });
+            const rock = new THREE.Mesh(rockGeo, rockMat);
+            rock.position.set(x, 0.15 * scale, z);
+            rock.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+            rock.castShadow = true;
+            rock.receiveShadow = true;
+            scene.add(rock);
+        }
+
+        for (let i = 0; i < 30; i++) {
+            const x = Math.random() > 0.5 ? -18 + Math.random() * 4 : 18 - Math.random() * 4;
+            createRock(x, (Math.random() - 0.5) * 30, 0.5 + Math.random() * 1.5);
+        }
+
+        // --- АРЕНА ---
+        const ARENA_HALF_WIDTH = 7;
+        const ARENA_HALF_LENGTH = 12;
+        const RIVER_HALF_WIDTH = 1.5;
+        const PLAYER_SPAWN_MIN_Z = 2;
+        const BRIDGE_LEFT_X = -3.5;
+        const BRIDGE_RIGHT_X = 3.5;
+        const BRIDGE_WIDTH = 1.3; // Половина ширины моста для проверки
+        
+        const groundGeo = new THREE.PlaneGeometry(14, 24);
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x7EC850, roughness: 0.7 });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = 0.01;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        for (let i = 0; i < 60; i++) {
+            const grassGeo = new THREE.ConeGeometry(0.08, 0.25, 4);
+            const grassMat = new THREE.MeshStandardMaterial({ color: 0x3E8E41 });
+            const grass = new THREE.Mesh(grassGeo, grassMat);
+            grass.position.set((Math.random() - 0.5) * 12, 0.13, (Math.random() - 0.5) * 22);
+            grass.castShadow = true;
+            grass.receiveShadow = true;
+            scene.add(grass);
+        }
+
+        const riverGeo = new THREE.PlaneGeometry(14, 3);
+        const riverMat = new THREE.MeshStandardMaterial({ color: 0x2196F3, transparent: true, opacity: 0.8, roughness: 0.2, metalness: 0.3 });
+        const river = new THREE.Mesh(riverGeo, riverMat);
+        river.rotation.x = -Math.PI / 2;
+        river.position.y = 0.02;
+        scene.add(river);
+
+        // Мосты
+        function createBridge(x) {
+            const bridgeGroup = new THREE.Group();
+            const bridgeGeo = new THREE.BoxGeometry(2.5, 0.15, 3.2);
+            const bridgeMat = new THREE.MeshStandardMaterial({ color: 0x8D6E63, roughness: 0.5 });
+            const bridge = new THREE.Mesh(bridgeGeo, bridgeMat);
+            bridge.position.y = 0.06;
+            bridge.receiveShadow = true;
+            bridge.castShadow = true;
+            bridge.name = 'bridgeSurface';
+            bridgeGroup.add(bridge);
+            
+            const railGeo = new THREE.BoxGeometry(0.1, 0.3, 3.2);
+            const railMat = new THREE.MeshStandardMaterial({ color: 0x6D4C41, roughness: 0.5 });
+            const rail1 = new THREE.Mesh(railGeo, railMat);
+            rail1.position.set(-1.2, 0.3, 0);
+            rail1.castShadow = true;
+            bridgeGroup.add(rail1);
+            const rail2 = new THREE.Mesh(railGeo, railMat);
+            rail2.position.set(1.2, 0.3, 0);
+            rail2.castShadow = true;
+            bridgeGroup.add(rail2);
+            
+            bridgeGroup.position.set(x, 0, 0);
+            bridgeGroup.name = 'bridge';
+            scene.add(bridgeGroup);
+        }
+        createBridge(BRIDGE_LEFT_X);
+        createBridge(BRIDGE_RIGHT_X);
+
+        // Ограждение
+        function createFencePost(x, z) {
+            const postGeo = new THREE.CylinderGeometry(0.1, 0.12, 0.6, 6);
+            const postMat = new THREE.MeshStandardMaterial({ color: 0x8B4513, roughness: 0.6 });
+            const post = new THREE.Mesh(postGeo, postMat);
+            post.position.set(x, 0.3, z);
+            post.castShadow = true;
+            post.receiveShadow = true;
+            scene.add(post);
+        }
+
+        for (let z = -ARENA_HALF_LENGTH; z <= ARENA_HALF_LENGTH; z += 1.5) {
+            createFencePost(-ARENA_HALF_WIDTH, z);
+            createFencePost(ARENA_HALF_WIDTH, z);
+        }
+        for (let x = -ARENA_HALF_WIDTH + 0.5; x <= ARENA_HALF_WIDTH - 0.5; x += 1.5) {
+            createFencePost(x, -ARENA_HALF_LENGTH);
+            createFencePost(x, ARENA_HALF_LENGTH);
+        }
+
+        const lineGeo = new THREE.PlaneGeometry(14, 0.15);
+        const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3 });
+        const spawnLine = new THREE.Mesh(lineGeo, lineMat);
+        spawnLine.rotation.x = -Math.PI / 2;
+        spawnLine.position.set(0, 0.03, PLAYER_SPAWN_MIN_Z);
+        scene.add(spawnLine);
+        const spawnLineEnemy = new THREE.Mesh(lineGeo, lineMat);
+        spawnLineEnemy.rotation.x = -Math.PI / 2;
+        spawnLineEnemy.position.set(0, 0.03, -PLAYER_SPAWN_MIN_Z);
+        scene.add(spawnLineEnemy);
+
+        // --- БАШНИ ---
+        class Tower {
+            constructor(isPlayer, isKing, x, z, hpMultiplier = 1, dmgMultiplier = 1) {
+                this.isPlayer = isPlayer;
+                this.isKing = isKing;
+                this.maxHp = (isKing ? 2500 : 1500) * hpMultiplier;
+                this.hp = this.maxHp;
+                this.x = x; this.z = z;
+                this.attackRange = 5.5;
+                this.damage = (isKing ? 50 : 70) * dmgMultiplier;
+                this.attackDelay = 0.8;
+                this.cooldown = 0;
+                this.active = isKing ? false : true;
+                this.mesh = this.buildMesh();
+                this.mesh.position.set(x, 0, z);
+                scene.add(this.mesh);
+                this.hpBar = this.createHpBar();
+            }
+
+            buildMesh() {
+                const group = new THREE.Group();
+                const h = this.isKing ? 2.5 : 2;
+                const w = this.isKing ? 1.8 : 1.4;
+                const baseMat = new THREE.MeshStandardMaterial({ color: 0x999999, roughness: 0.7, metalness: 0.2 });
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(w, w, h, 8), baseMat);
+                base.position.y = h/2;
+                base.castShadow = true;
+                base.receiveShadow = true;
+                group.add(base);
+                for (let i = 0; i < 4; i++) {
+                    const angle = (i / 4) * Math.PI * 2;
+                    const windowGeo = new THREE.BoxGeometry(0.3, 0.4, 0.1);
+                    const windowMat = new THREE.MeshStandardMaterial({ color: 0xffff00, emissive: 0x333300 });
+                    const window = new THREE.Mesh(windowGeo, windowMat);
+                    window.position.set(Math.cos(angle) * w, h * 0.6, Math.sin(angle) * w);
+                    group.add(window);
+                }
+                const teamColor = this.isPlayer ? 0x3366ff : 0xff3333;
+                const roof = new THREE.Mesh(new THREE.ConeGeometry(w+0.2, 1, 8), new THREE.MeshStandardMaterial({ color: teamColor, roughness: 0.4, metalness: 0.5 }));
+                roof.position.y = h + 0.5;
+                roof.castShadow = true;
+                roof.receiveShadow = true;
+                group.add(roof);
+                const spike = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.4, 8), new THREE.MeshStandardMaterial({ color: 0xffd700, roughness: 0.2, metalness: 0.9, emissive: 0x331100 }));
+                spike.position.y = h + 1.2;
+                group.add(spike);
+                return group;
+            }
+
+            createHpBar() {
+                const div = document.createElement('div');
+                div.style.backgroundColor = 'rgba(0,0,0,0.8)';
+                div.style.color = this.isPlayer ? '#55aaff' : '#ff5555';
+                div.style.padding = '2px 5px';
+                div.style.borderRadius = '5px';
+                div.style.fontSize = '11px';
+                div.style.fontWeight = 'bold';
+                div.innerText = Math.floor(this.hp);
+                const label = new CSS2DObject(div);
+                label.position.set(0, this.isKing ? 4 : 3.2, 0);
+                this.mesh.add(label);
+                return label;
+            }
+
+            takeDamage(dmg) {
+                this.hp = Math.max(0, this.hp - dmg);
+                this.hpBar.element.innerText = Math.floor(this.hp);
+                if (this.isKing && !this.active) this.active = true;
+                if (this.hp <= 0) {
+                    this.mesh.visible = false;
+                    this.hpBar.visible = false;
+                    if (!this.isKing) {
+                        const myKing = (this.isPlayer ? playerTowers : enemyTowers).find(t => t.isKing);
+                        if (myKing) myKing.active = true;
+                    }
+                }
+            }
+
+            attack(delta, enemies) {
+                if (this.hp <= 0 || !this.active) return;
+                this.cooldown -= delta;
+                if (this.cooldown > 0) return;
+                let target = null;
+                let minD = this.attackRange;
+                enemies.forEach(e => {
+                    if (e.hp <= 0) return;
+                    const d = Math.hypot(e.mesh.position.x - this.x, e.mesh.position.z - this.z);
+                    if (d < minD) { minD = d; target = e; }
+                });
+                if (target) {
+                    this.cooldown = this.attackDelay;
+                    spawnProjectile(this.mesh.position.x, this.mesh.position.y + 2, this.mesh.position.z, target, this.damage);
+                }
+            }
+        }
+
+        let playerTowers = [];
+        let enemyTowers = [];
+
+        // --- ЮНИТЫ ---
+        const unitData = {
+            knight: { hp: 800, dmg: 100, range: 1, speed: 2, cost: 3, hitSpeed: 1.2, color: 0xaaaaaa, isMelee: true, size: 0.4 },
+            archer: { hp: 300, dmg: 80, range: 5, speed: 2.2, cost: 3, hitSpeed: 1.0, color: 0x66cc66, isMelee: false, size: 0.35 },
+            giant: { hp: 2000, dmg: 150, range: 1.5, speed: 1.2, cost: 5, hitSpeed: 1.5, color: 0xcc8844, isMelee: true, targetsBuildings: true, size: 0.8 },
+            fireball: { cost: 4, dmg: 400, radius: 2.5 }
+        };
+
+        let units = [];
+        let projectiles = [];
+        let playerElixir = 5;
+        let enemyElixir = 5;
+        let selectedType = null;
+
+        function updateEnemyElixirUI() {
+            document.getElementById('enemy-elixir-value').innerText = Math.floor(enemyElixir);
+        }
+
+        function updateLevelUI() {
+            document.getElementById('level-number').innerText = currentLevel;
+        }
+
+        // Проверка, находится ли точка на воде и не на мосту
+        function isOnWater(x, z) {
+            if (Math.abs(z) < RIVER_HALF_WIDTH) {
+                const onLeftBridge = Math.abs(x - BRIDGE_LEFT_X) < BRIDGE_WIDTH;
+                const onRightBridge = Math.abs(x - BRIDGE_RIGHT_X) < BRIDGE_WIDTH;
+                return !(onLeftBridge || onRightBridge);
+            }
+            return false;
+        }
+
+        // Получение ближайшего моста
+        function getNearestBridge(x, z) {
+            const distToLeft = Math.hypot(BRIDGE_LEFT_X - x, 0 - z);
+            const distToRight = Math.hypot(BRIDGE_RIGHT_X - x, 0 - z);
+            return distToLeft < distToRight ? BRIDGE_LEFT_X : BRIDGE_RIGHT_X;
+        }
+
+        function isValidSpawnPosition(x, z, isPlayer) {
+            if (Math.abs(x) > ARENA_HALF_WIDTH) return false;
+            if (Math.abs(z) > ARENA_HALF_LENGTH) return false;
+            if (isOnWater(x, z)) return false;
+            if (isPlayer) {
+                if (z < PLAYER_SPAWN_MIN_Z) return false;
+            } else {
+                if (z > -PLAYER_SPAWN_MIN_Z) return false;
+            }
+            return true;
+        }
+
+        function showInvalidPlacementWarning() {
+            const warning = document.getElementById('invalid-placement-warning');
+            warning.style.display = 'block';
+            setTimeout(() => warning.style.display = 'none', 1500);
+        }
+
+        function createUnit(type, isPlayer, x, z, hpMult = 1, dmgMult = 1) {
+            if (!isValidSpawnPosition(x, z, isPlayer)) return false;
+            
+            const stats = unitData[type];
+            const group = new THREE.Group();
+            const size = stats.size;
+            
+            if (type === 'giant') {
+                const bodyGeo = new THREE.CylinderGeometry(size * 0.8, size * 0.9, size * 2.5, 8);
+                const bodyMat = new THREE.MeshStandardMaterial({ color: stats.color, roughness: 0.6 });
+                const body = new THREE.Mesh(bodyGeo, bodyMat);
+                body.position.y = size * 1.25;
+                body.castShadow = true;
+                body.receiveShadow = true;
+                body.name = 'body';
+                group.add(body);
+                
+                const headGeo = new THREE.SphereGeometry(size * 0.7, 8, 8);
+                const headMat = new THREE.MeshStandardMaterial({ color: 0xffccaa, roughness: 0.5 });
+                const head = new THREE.Mesh(headGeo, headMat);
+                head.position.y = size * 2.8;
+                head.castShadow = true;
+                head.name = 'head';
+                group.add(head);
+                
+                const eyeGeo = new THREE.SphereGeometry(0.1, 4, 4);
+                const eyeMat = new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0x330000 });
+                const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+                leftEye.position.set(-0.2, size * 3.0, size * 0.6);
+                group.add(leftEye);
+                const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+                rightEye.position.set(0.2, size * 3.0, size * 0.6);
+                group.add(rightEye);
+                
+                const rightArmPivot = new THREE.Group();
+                rightArmPivot.position.set(size * 0.6, size * 2.3, 0);
+                rightArmPivot.name = 'rightArmPivot';
+                
+                const armGeo = new THREE.CylinderGeometry(0.2, 0.25, size * 1.5, 6);
+                const armMat = new THREE.MeshStandardMaterial({ color: stats.color, roughness: 0.6 });
+                const rightArm = new THREE.Mesh(armGeo, armMat);
+                rightArm.position.y = -size * 0.5;
+                rightArm.castShadow = true;
+                rightArm.name = 'rightArm';
+                rightArmPivot.add(rightArm);
+                
+                const clubGroup = new THREE.Group();
+                clubGroup.position.y = -size * 1.2;
+                clubGroup.name = 'club';
+                
+                const handleGeo = new THREE.CylinderGeometry(0.08, 0.06, size * 0.8, 6);
+                const handleMat = new THREE.MeshStandardMaterial({ color: 0x8B4513, roughness: 0.7 });
+                const handle = new THREE.Mesh(handleGeo, handleMat);
+                handle.position.y = size * 0.2;
+                handle.castShadow = true;
+                clubGroup.add(handle);
+                
+                const clubHeadGeo = new THREE.SphereGeometry(size * 0.4, 8, 8);
+                const clubHeadMat = new THREE.MeshStandardMaterial({ color: 0x808080, roughness: 0.5, metalness: 0.3 });
+                const clubHead = new THREE.Mesh(clubHeadGeo, clubHeadMat);
+                clubHead.position.y = size * 0.7;
+                clubHead.castShadow = true;
+                clubHead.name = 'clubHead';
+                clubGroup.add(clubHead);
+                
+                for (let i = 0; i < 8; i++) {
+                    const spikeGeo = new THREE.ConeGeometry(0.06, 0.2, 4);
+                    const spikeMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.3, metalness: 0.7 });
+                    const spike = new THREE.Mesh(spikeGeo, spikeMat);
+                    const phi = Math.acos(2 * Math.random() - 1);
+                    const theta = Math.random() * Math.PI * 2;
+                    spike.position.set(
+                        Math.sin(phi) * Math.cos(theta) * size * 0.35,
+                        size * 0.7 + Math.sin(phi) * Math.sin(theta) * size * 0.35,
+                        Math.cos(phi) * size * 0.35
+                    );
+                    spike.lookAt(new THREE.Vector3(0, size * 0.7, 0));
+                    spike.rotateX(Math.PI / 2);
+                    clubHead.add(spike);
+                }
+                
+                rightArm.add(clubGroup);
+                group.add(rightArmPivot);
+                
+                const leftArmPivot = new THREE.Group();
+                leftArmPivot.position.set(-size * 0.6, size * 2.3, 0);
+                leftArmPivot.name = 'leftArmPivot';
+                const leftArm = new THREE.Mesh(armGeo, armMat);
+                leftArm.position.y = -size * 0.5;
+                leftArm.castShadow = true;
+                leftArm.name = 'leftArm';
+                leftArmPivot.add(leftArm);
+                group.add(leftArmPivot);
+                
+                const fistGeo = new THREE.SphereGeometry(0.2, 6, 6);
+                const fistMat = new THREE.MeshStandardMaterial({ color: 0xffccaa, roughness: 0.5 });
+                const leftFist = new THREE.Mesh(fistGeo, fistMat);
+                leftFist.position.y = -size * 1.2;
+                leftFist.name = 'leftFist';
+                leftArm.add(leftFist);
+                
+                const legGeo = new THREE.CylinderGeometry(0.25, 0.3, size * 1.2, 6);
+                const legMat = new THREE.MeshStandardMaterial({ color: 0x8B4513, roughness: 0.5 });
+                const leftLeg = new THREE.Mesh(legGeo, legMat);
+                leftLeg.position.set(-size * 0.3, size * 0.6, 0);
+                leftLeg.castShadow = true;
+                leftLeg.name = 'leftLeg';
+                group.add(leftLeg);
+                const rightLeg = new THREE.Mesh(legGeo, legMat);
+                rightLeg.position.set(size * 0.3, size * 0.6, 0);
+                rightLeg.castShadow = true;
+                rightLeg.name = 'rightLeg';
+                group.add(rightLeg);
+                
+                const beltGeo = new THREE.TorusGeometry(size * 0.8, 0.1, 8, 8);
+                const beltMat = new THREE.MeshStandardMaterial({ 
+                    color: isPlayer ? 0x3366ff : 0xff3333,
+                    emissive: isPlayer ? 0x000033 : 0x330000,
+                    roughness: 0.3
+                });
+                const belt = new THREE.Mesh(beltGeo, beltMat);
+                belt.position.y = size * 1.5;
+                belt.rotation.x = Math.PI / 2;
+                group.add(belt);
+            } else if (type === 'knight') {
+                const bodyGeo = new THREE.CylinderGeometry(size * 0.8, size * 0.8, size * 2.2, 6);
+                const bodyMat = new THREE.MeshStandardMaterial({ color: stats.color, roughness: 0.4, metalness: 0.6 });
+                const body = new THREE.Mesh(bodyGeo, bodyMat);
+                body.position.y = size * 1.1;
+                body.castShadow = true;
+                body.name = 'body';
+                group.add(body);
+                const helmetGeo = new THREE.CylinderGeometry(size * 0.6, size * 0.7, size * 0.8, 6);
+                const helmetMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.3, metalness: 0.8 });
+                const helmet = new THREE.Mesh(helmetGeo, helmetMat);
+                helmet.position.y = size * 2.3;
+                helmet.castShadow = true;
+                group.add(helmet);
+                const plumeGeo = new THREE.ConeGeometry(0.15, 0.6, 4);
+                const plumeMat = new THREE.MeshStandardMaterial({ color: isPlayer ? 0x3366ff : 0xff3333, emissive: isPlayer ? 0x000033 : 0x330000 });
+                const plume = new THREE.Mesh(plumeGeo, plumeMat);
+                plume.position.y = size * 2.9;
+                group.add(plume);
+                const swordBladeGeo = new THREE.BoxGeometry(0.08, size * 0.9, 0.05);
+                const swordBlade = new THREE.Mesh(swordBladeGeo, new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.2, metalness: 0.9 }));
+                swordBlade.position.set(size * 0.6, size * 1.8, 0.3);
+                swordBlade.name = 'sword';
+                group.add(swordBlade);
+                const swordGuard = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 0.1), new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.8 }));
+                swordGuard.position.set(size * 0.6, size * 1.3, 0.3);
+                group.add(swordGuard);
+                const legGeo = new THREE.CylinderGeometry(0.15, 0.18, size * 0.8, 6);
+                const legMat = new THREE.MeshStandardMaterial({ color: 0x666666, roughness: 0.4, metalness: 0.5 });
+                const leftLeg = new THREE.Mesh(legGeo, legMat);
+                leftLeg.position.set(-size * 0.25, size * 0.4, 0);
+                leftLeg.name = 'leftLeg';
+                group.add(leftLeg);
+                const rightLeg = new THREE.Mesh(legGeo, legMat);
+                rightLeg.position.set(size * 0.25, size * 0.4, 0);
+                rightLeg.name = 'rightLeg';
+                group.add(rightLeg);
+            } else if (type === 'archer') {
+                const bodyGeo = new THREE.CylinderGeometry(size * 0.6, size * 0.7, size * 2, 6);
+                const bodyMat = new THREE.MeshStandardMaterial({ color: stats.color, roughness: 0.5 });
+                const body = new THREE.Mesh(bodyGeo, bodyMat);
+                body.position.y = size * 1;
+                body.castShadow = true;
+                body.name = 'body';
+                group.add(body);
+                const hoodGeo = new THREE.ConeGeometry(size * 0.7, size * 0.9, 6);
+                const hoodMat = new THREE.MeshStandardMaterial({ color: isPlayer ? 0x3366ff : 0xff3333, roughness: 0.4 });
+                const hood = new THREE.Mesh(hoodGeo, hoodMat);
+                hood.position.y = size * 2.2;
+                group.add(hood);
+                const bowGeo = new THREE.TorusGeometry(size * 0.5, 0.05, 8, 4);
+                const bowMat = new THREE.MeshStandardMaterial({ color: 0x8B4513, roughness: 0.3 });
+                const bow = new THREE.Mesh(bowGeo, bowMat);
+                bow.position.set(size * 0.5, size * 1.5, 0.2);
+                bow.rotation.x = Math.PI / 2;
+                bow.name = 'bow';
+                group.add(bow);
+                const legGeo = new THREE.CylinderGeometry(0.12, 0.15, size * 0.7, 6);
+                const legMat = new THREE.MeshStandardMaterial({ color: 0x8B4513, roughness: 0.5 });
+                const leftLeg = new THREE.Mesh(legGeo, legMat);
+                leftLeg.position.set(-size * 0.2, size * 0.35, 0);
+                leftLeg.name = 'leftLeg';
+                group.add(leftLeg);
+                const rightLeg = new THREE.Mesh(legGeo, legMat);
+                rightLeg.position.set(size * 0.2, size * 0.35, 0);
+                rightLeg.name = 'rightLeg';
+                group.add(rightLeg);
+            }
+
+            const div = document.createElement('div');
+            div.style.width = '30px'; div.style.height = '5px'; div.style.background = 'red';
+            div.style.borderRadius = '2px';
+            const hpFill = document.createElement('div');
+            hpFill.style.width = '100%'; hpFill.style.height = '100%'; hpFill.style.background = '#55ff55';
+            hpFill.style.borderRadius = '2px';
+            div.appendChild(hpFill);
+            const label = new CSS2DObject(div);
+            label.position.set(0, size * 3.5, 0);
+            group.add(label);
+
+            group.position.set(x, 0, z);
+            scene.add(group);
+
+            units.push({
+                type, isPlayer, mesh: group, hpFill, label,
+                hp: stats.hp * hpMult, maxHp: stats.hp * hpMult,
+                dmg: stats.dmg * dmgMult, range: stats.range, speed: stats.speed,
+                hitSpeed: stats.hitSpeed, cooldown: 0,
+                isMelee: stats.isMelee, targetsBuildings: stats.targetsBuildings,
+                animTime: Math.random() * Math.PI * 2,
+                isMoving: false, isAttacking: false, attackAnimProgress: 0,
+                crossingBridge: false, bridgeTarget: null
+            });
+            return true;
+        }
+
+        function spawnProjectile(x, y, z, targetUnit, damage, isFireball = false, dropTarget = null) {
+            const mat = new THREE.MeshBasicMaterial({ color: isFireball ? 0xff5500 : 0x000000 });
+            const geo = isFireball ? new THREE.SphereGeometry(0.5, 8, 8) : new THREE.SphereGeometry(0.15, 4, 4);
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            scene.add(mesh);
+            projectiles.push({ mesh, target: targetUnit, dropTarget, damage, isFireball, startY: y, progress: 0 });
+        }
+
+        function getMoveDirection(unit, targetX, targetZ) {
+            const ux = unit.mesh.position.x;
+            const uz = unit.mesh.position.z;
+            const targetSign = Math.sign(targetZ);
+            const unitSign = Math.sign(uz);
+            
+            // Если нужно пересечь реку
+            if (unitSign !== targetSign && Math.abs(uz) > RIVER_HALF_WIDTH && Math.abs(targetZ) > RIVER_HALF_WIDTH) {
+                // Если уже на мосту - идём прямо
+                if (!isOnWater(ux, uz)) {
+                    // Ищем ближайший мост
+                    const bridgeX = getNearestBridge(ux, uz);
+                    const distToBridge = Math.hypot(bridgeX - ux, 0 - uz);
+                    
+                    if (distToBridge > 0.3) {
+                        // Идём к входу на мост
+                        return { dx: bridgeX - ux, dz: -uz }; // Сначала идём к берегу
+                    } else {
+                        // Мы у входа на мост, идём прямо через него
+                        return { dx: 0, dz: -uz * 2 };
+                    }
+                }
+            }
+            
+            // Проверяем прямой путь на воду
+            const directDx = targetX - ux;
+            const directDz = targetZ - uz;
+            const directDist = Math.hypot(directDx, directDz);
+            
+            if (directDist > 0.01) {
+                const steps = 8;
+                let crossesWater = false;
+                for (let i = 1; i < steps; i++) {
+                    const t = i / steps;
+                    if (isOnWater(ux + directDx * t, uz + directDz * t)) {
+                        crossesWater = true;
+                        break;
+                    }
+                }
+                
+                if (crossesWater) {
+                    const bridgeX = getNearestBridge(ux, uz);
+                    return { dx: bridgeX - ux, dz: -uz };
+                }
+            }
+            
+            return { dx: directDx, dz: directDz };
+        }
+
+        function animateUnitWalk(unit, delta) {
+            if (!unit.isMoving || unit.hp <= 0 || unit.isAttacking) return;
+            unit.animTime += delta * unit.speed * 5;
+            const leftLeg = unit.mesh.getObjectByName('leftLeg');
+            const rightLeg = unit.mesh.getObjectByName('rightLeg');
+            const legSwing = Math.sin(unit.animTime) * 0.5;
+            if (leftLeg) leftLeg.rotation.x = legSwing;
+            if (rightLeg) rightLeg.rotation.x = -legSwing;
+            if (unit.type === 'giant') {
+                const leftArmPivot = unit.mesh.getObjectByName('leftArmPivot');
+                const rightArmPivot = unit.mesh.getObjectByName('rightArmPivot');
+                if (leftArmPivot) { leftArmPivot.rotation.x = Math.sin(unit.animTime) * 0.4; leftArmPivot.rotation.z = Math.cos(unit.animTime) * 0.1; }
+                if (rightArmPivot) { rightArmPivot.rotation.x = Math.sin(unit.animTime + Math.PI) * 0.3; rightArmPivot.rotation.z = Math.cos(unit.animTime + Math.PI) * 0.05; }
+            }
+            unit.mesh.position.y = Math.abs(Math.sin(unit.animTime * 2)) * 0.05;
+        }
+
+        function animateGiantAttack(unit, delta) {
+            if (!unit.isAttacking || unit.hp <= 0) return;
+            unit.attackAnimProgress += delta * 3;
+            const rightArmPivot = unit.mesh.getObjectByName('rightArmPivot');
+            const leftArmPivot = unit.mesh.getObjectByName('leftArmPivot');
+            if (rightArmPivot) {
+                if (unit.attackAnimProgress < 0.5) {
+                    const t = unit.attackAnimProgress / 0.5;
+                    rightArmPivot.rotation.x = -Math.PI / 2 * t;
+                    rightArmPivot.rotation.z = -0.3 * t;
+                } else if (unit.attackAnimProgress < 1.0) {
+                    const t = (unit.attackAnimProgress - 0.5) / 0.5;
+                    rightArmPivot.rotation.x = -Math.PI / 2 + Math.PI * 0.7 * t;
+                    rightArmPivot.rotation.z = -0.3 + 0.5 * t;
+                } else {
+                    const t = Math.min((unit.attackAnimProgress - 1.0) / 0.3, 1);
+                    rightArmPivot.rotation.x = Math.PI * 0.2 * (1 - t);
+                    rightArmPivot.rotation.z = 0.2 * (1 - t);
+                    if (unit.attackAnimProgress >= 1.3) {
+                        unit.isAttacking = false;
+                        unit.attackAnimProgress = 0;
+                        rightArmPivot.rotation.x = 0;
+                        rightArmPivot.rotation.z = 0;
+                    }
+                }
+            }
+            if (leftArmPivot) {
+                if (unit.attackAnimProgress < 0.5) leftArmPivot.rotation.x = -0.2 * (unit.attackAnimProgress / 0.5);
+                else if (unit.attackAnimProgress < 1.0) leftArmPivot.rotation.x = -0.2 + 0.4 * ((unit.attackAnimProgress - 0.5) / 0.5);
+                else { const t = Math.min((unit.attackAnimProgress - 1.0) / 0.3, 1); leftArmPivot.rotation.x = 0.2 * (1 - t); }
+            }
+        }
+
+        function resetUnitPose(unit) {
+            const leftLeg = unit.mesh.getObjectByName('leftLeg');
+            const rightLeg = unit.mesh.getObjectByName('rightLeg');
+            if (leftLeg) leftLeg.rotation.x = 0;
+            if (rightLeg) rightLeg.rotation.x = 0;
+            if (unit.type === 'giant') {
+                const leftArmPivot = unit.mesh.getObjectByName('leftArmPivot');
+                const rightArmPivot = unit.mesh.getObjectByName('rightArmPivot');
+                if (leftArmPivot) { leftArmPivot.rotation.x = 0; leftArmPivot.rotation.z = 0; }
+                if (rightArmPivot && !unit.isAttacking) { rightArmPivot.rotation.x = 0; rightArmPivot.rotation.z = 0; }
+            }
+            unit.mesh.position.y = 0;
+        }
+
+        function clearAllUnits() {
+            for (let i = units.length - 1; i >= 0; i--) {
+                const u = units[i];
+                while(u.mesh.children.length > 0) u.mesh.remove(u.mesh.children[0]);
+                scene.remove(u.mesh);
+                if (u.label) u.label.element.remove();
+            }
+            units = [];
+        }
+
+        function clearProjectiles() {
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                scene.remove(projectiles[i].mesh);
+            }
+            projectiles = [];
+        }
+
+        function resetTowers() {
+            const config = levelConfig[currentLevel];
+            playerTowers.forEach(t => {
+                t.hp = t.maxHp;
+                t.mesh.visible = true;
+                t.hpBar.visible = true;
+                t.hpBar.element.innerText = Math.floor(t.hp);
+                t.active = t.isKing ? false : true;
+                t.cooldown = 0;
+            });
+            enemyTowers.forEach(t => {
+                t.maxHp = (t.isKing ? 2500 : 1500) * config.enemyHpMultiplier;
+                t.hp = t.maxHp;
+                t.damage = (t.isKing ? 50 : 70) * config.enemyDmgMultiplier;
+                t.mesh.visible = true;
+                t.hpBar.visible = true;
+                t.hpBar.element.innerText = Math.floor(t.hp);
+                t.active = t.isKing ? false : true;
+                t.cooldown = 0;
+            });
+        }
+
+        function initLevel() {
+            clearAllUnits();
+            clearProjectiles();
+            
+            const config = levelConfig[currentLevel];
+            
+            // Пересоздаём башни
+            playerTowers.forEach(t => { scene.remove(t.mesh); if (t.hpBar) t.hpBar.element.remove(); });
+            enemyTowers.forEach(t => { scene.remove(t.mesh); if (t.hpBar) t.hpBar.element.remove(); });
+            
+            playerTowers = [
+                new Tower(true, false, -4, 8),
+                new Tower(true, false, 4, 8),
+                new Tower(true, true, 0, 10)
+            ];
+            enemyTowers = [
+                new Tower(false, false, -4, -8, config.enemyHpMultiplier, config.enemyDmgMultiplier),
+                new Tower(false, false, 4, -8, config.enemyHpMultiplier, config.enemyDmgMultiplier),
+                new Tower(false, true, 0, -10, config.enemyHpMultiplier, config.enemyDmgMultiplier)
+            ];
+            
+            playerElixir = 5;
+            enemyElixir = 5;
+            selectedType = null;
+            gameEnded = false;
+            document.getElementById('winner-message').style.display = 'none';
+            document.getElementById('next-level-button').style.display = 'none';
+            document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
+            updateLevelUI();
+            updateCardsUI();
+            updateEnemyElixirUI();
+            updateScoreboardUI();
+        }
+
+        function nextLevel() {
+            if (currentLevel < Object.keys(levelConfig).length) {
+                currentLevel++;
+                initLevel();
+            }
+        }
+
+        function updateGame(delta) {
+            if (isPaused || gameEnded) return;
+            
+            const config = levelConfig[currentLevel];
+            
+            if (playerElixir < 10) {
+                playerElixir += delta / 1.4;
+                if (playerElixir > 10) playerElixir = 10;
+                document.getElementById('elixir-bar').style.width = `${(playerElixir/10)*100}%`;
+                document.getElementById('elixir-text').innerText = `${Math.floor(playerElixir)} / 10`;
+                updateCardsUI();
+            }
+
+            if (enemyElixir < 10) {
+                enemyElixir += delta / config.enemyElixirSpeed;
+                if (enemyElixir > 10) enemyElixir = 10;
+                updateEnemyElixirUI();
+            }
+
+            const playerT = playerTowers.filter(t => t.hp > 0);
+            const enemyT = enemyTowers.filter(t => t.hp > 0);
+            const playerU = units.filter(u => u.isPlayer && u.hp > 0);
+            const enemyU = units.filter(u => !u.isPlayer && u.hp > 0);
+
+            playerT.forEach(t => t.attack(delta, enemyU));
+            enemyT.forEach(t => t.attack(delta, playerU));
+
+            units.forEach(u => {
+                if (u.hp <= 0) return;
+                u.cooldown -= delta;
+
+                const enemies = u.isPlayer ? enemyU : playerU;
+                const eTowers = u.isPlayer ? enemyT : playerT;
+                
+                let target = null; let minD = Infinity;
+                if (u.targetsBuildings) {
+                    eTowers.forEach(t => {
+                        const d = Math.hypot(t.x - u.mesh.position.x, t.z - u.mesh.position.z);
+                        if (d < minD) { minD = d; target = { obj: t, type: 'tower', x: t.x, z: t.z }; }
+                    });
+                } else {
+                    enemies.forEach(e => {
+                        const d = Math.hypot(e.mesh.position.x - u.mesh.position.x, e.mesh.position.z - u.mesh.position.z);
+                        if (d < minD) { minD = d; target = { obj: e, type: 'unit', x: e.mesh.position.x, z: e.mesh.position.z }; }
+                    });
+                    if (!target || minD > 6) {
+                        eTowers.forEach(t => {
+                            const d = Math.hypot(t.x - u.mesh.position.x, t.z - u.mesh.position.z);
+                            if (d < minD) { minD = d; target = { obj: t, type: 'tower', x: t.x, z: t.z }; }
+                        });
+                    }
+                }
+
+                if (target) {
+                    if (minD <= u.range + (target.type === 'tower' ? 1.5 : 0)) {
+                        u.isMoving = false;
+                        resetUnitPose(u);
+                        if (u.cooldown <= 0) {
+                            u.cooldown = u.hitSpeed;
+                            if (u.type === 'giant' && u.isMelee) { u.isAttacking = true; u.attackAnimProgress = 0; }
+                            if (u.isMelee) {
+                                target.obj.takeDamage ? target.obj.takeDamage(u.dmg) : target.obj.hp -= u.dmg;
+                            } else {
+                                spawnProjectile(u.mesh.position.x, u.mesh.position.y + 1, u.mesh.position.z, target.obj, u.dmg);
+                            }
+                        }
+                        if (u.isAttacking) animateGiantAttack(u, delta);
+                    } else {
+                        u.isMoving = true;
+                        u.isAttacking = false;
+                        u.attackAnimProgress = 0;
+                        resetUnitPose(u);
+                        
+                        const dir = getMoveDirection(u, target.x, target.z);
+                        const len = Math.hypot(dir.dx, dir.dz);
+                        if (len > 0.01) {
+                            const newX = u.mesh.position.x + (dir.dx / len) * u.speed * delta;
+                            const newZ = u.mesh.position.z + (dir.dz / len) * u.speed * delta;
+                            if (!isOnWater(newX, newZ)) {
+                                u.mesh.position.x = newX;
+                                u.mesh.position.z = newZ;
+                            }
+                            u.mesh.lookAt(u.mesh.position.x + dir.dx * 2, u.mesh.position.y, u.mesh.position.z + dir.dz * 2);
+                        }
+                        animateUnitWalk(u, delta);
+                    }
+                } else {
+                    u.isMoving = true;
+                    u.isAttacking = false;
+                    const newZ = u.mesh.position.z + (u.isPlayer ? -1 : 1) * u.speed * delta;
+                    if (!isOnWater(u.mesh.position.x, newZ)) u.mesh.position.z = newZ;
+                    animateUnitWalk(u, delta);
+                }
+
+                if (u.hp < u.maxHp) u.hpFill.style.width = `${Math.max(0, (u.hp / u.maxHp) * 100)}%`;
+            });
+
+            // Снаряды
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const p = projectiles[i];
+                if (p.isFireball) {
+                    p.progress += delta * 1.5;
+                    const startPos = new THREE.Vector3(0, 15, p.dropTarget.z > 0 ? -12 : 12);
+                    const endPos = new THREE.Vector3(p.dropTarget.x, 0, p.dropTarget.z);
+                    p.mesh.position.lerpVectors(startPos, endPos, p.progress);
+                    if (p.progress >= 1) {
+                        const r = unitData.fireball.radius;
+                        const tUnits = p.dropTarget.z > 0 ? enemyU : playerU;
+                        const tTowers = p.dropTarget.z > 0 ? enemyT : playerT;
+                        tUnits.forEach(u => { if (Math.hypot(u.mesh.position.x - p.dropTarget.x, u.mesh.position.z - p.dropTarget.z) <= r) u.hp -= p.damage; });
+                        tTowers.forEach(t => { if (Math.hypot(t.x - p.dropTarget.x, t.z - p.dropTarget.z) <= r) t.takeDamage(p.damage); });
+                        scene.remove(p.mesh);
+                        projectiles.splice(i, 1);
+                    }
+                } else {
+                    if (p.target.hp <= 0 && !p.target.takeDamage) { scene.remove(p.mesh); projectiles.splice(i, 1); continue; }
+                    const tx = p.target.x !== undefined ? p.target.x : p.target.mesh.position.x;
+                    const tz = p.target.z !== undefined ? p.target.z : p.target.mesh.position.z;
+                    const ty = p.target.takeDamage ? 1.5 : 1;
+                    const dx = tx - p.mesh.position.x; const dy = ty - p.mesh.position.y; const dz = tz - p.mesh.position.z;
+                    const dist = Math.hypot(dx, dy, dz);
+                    if (dist < 0.5) {
+                        p.target.takeDamage ? p.target.takeDamage(p.damage) : p.target.hp -= p.damage;
+                        scene.remove(p.mesh);
+                        projectiles.splice(i, 1);
+                    } else {
+                        const speed = 10 * delta;
+                        p.mesh.position.x += (dx/dist)*speed; p.mesh.position.y += (dy/dist)*speed; p.mesh.position.z += (dz/dist)*speed;
+                    }
+                }
+            }
+
+            // Очистка мертвых
+            for (let i = units.length - 1; i >= 0; i--) {
+                const u = units[i];
+                if (u.hp <= 0) {
+                    while(u.mesh.children.length > 0) u.mesh.remove(u.mesh.children[0]);
+                    scene.remove(u.mesh);
+                    if (u.label) u.label.element.remove();
+                    units.splice(i, 1);
+                }
+            }
+
+            updateScoreboardUI();
+            checkWinCondition();
+        }
+
+        let enemyAiTimer = 0;
+        function enemyAI(delta) {
+            if (isPaused || gameEnded) return;
+            const config = levelConfig[currentLevel];
+            enemyAiTimer += delta;
+            if (enemyAiTimer > config.enemySpawnRate + Math.random() * 1.0) {
+                enemyAiTimer = 0;
+                const types = ['knight', 'archer', 'giant'];
+                const possible = types.filter(t => unitData[t].cost <= enemyElixir);
+                if (possible.length > 0) {
+                    const type = possible[Math.floor(Math.random() * possible.length)];
+                    const cost = unitData[type].cost;
+                    const x = (Math.random() - 0.5) * 12;
+                    const z = -PLAYER_SPAWN_MIN_Z - Math.random() * (ARENA_HALF_LENGTH - PLAYER_SPAWN_MIN_Z);
+                    if (isValidSpawnPosition(x, z, false)) {
+                        createUnit(type, false, x, z, config.enemyHpMultiplier, config.enemyDmgMultiplier);
+                        enemyElixir -= cost;
+                        updateEnemyElixirUI();
+                    }
+                }
+            }
+        }
+
+        function updateCardsUI() {
+            document.querySelectorAll('.card').forEach(card => {
+                const cost = parseInt(card.querySelector('.card-cost').innerText);
+                if (playerElixir >= cost) card.classList.remove('disabled');
+                else card.classList.add('disabled');
+            });
+        }
+
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('click', () => {
+                if (isPaused || gameEnded) return;
+                if (card.classList.contains('disabled')) return;
+                document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
+                card.classList.add('selected');
+                selectedType = card.getAttribute('data-type');
+            });
+        });
+
+        const raycaster = new THREE.Raycaster();
+        const planeY0 = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+        window.addEventListener('pointerdown', (e) => {
+            if (isPaused || gameEnded) return;
+            if (!selectedType || e.clientY > window.innerHeight - 150) return;
+            
+            const mouse = new THREE.Vector2();
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            
+            raycaster.setFromCamera(mouse, camera);
+            const pos = new THREE.Vector3();
+            if (raycaster.ray.intersectPlane(planeY0, pos)) {
+                const cost = unitData[selectedType].cost;
+                if (selectedType === 'fireball') {
+                    if (Math.abs(pos.x) > ARENA_HALF_WIDTH || Math.abs(pos.z) > ARENA_HALF_LENGTH) {
+                        showInvalidPlacementWarning();
+                        return;
+                    }
+                    if (playerElixir >= cost) {
+                        playerElixir -= cost;
+                        spawnProjectile(0, 0, 0, null, unitData.fireball.dmg, true, {x: pos.x, z: pos.z});
+                        selectedType = null;
+                        document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
+                        updateCardsUI();
+                    }
+                } else {
+                    if (!isValidSpawnPosition(pos.x, pos.z, true)) {
+                        showInvalidPlacementWarning();
+                        return;
+                    }
+                    if (playerElixir >= cost) {
+                        playerElixir -= cost;
+                        createUnit(selectedType, true, pos.x, pos.z);
+                        selectedType = null;
+                        document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
+                        updateCardsUI();
+                    }
+                }
+            }
+        });
+
+        // Кнопка паузы
+        document.getElementById('pause-button').addEventListener('click', () => {
+            isPaused = !isPaused;
+            const overlay = document.getElementById('pause-overlay');
+            const pauseText = document.getElementById('pause-text');
+            const pauseButton = document.getElementById('pause-button');
+            if (isPaused) {
+                overlay.style.display = 'block';
+                pauseText.style.display = 'block';
+                pauseButton.textContent = '▶️ ПРОДОЛЖИТЬ';
+            } else {
+                overlay.style.display = 'none';
+                pauseText.style.display = 'none';
+                pauseButton.textContent = '⏸️ ПАУЗА';
+            }
+        });
+
+        // Пауза по Escape
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+                isPaused = !isPaused;
+                const overlay = document.getElementById('pause-overlay');
+                const pauseText = document.getElementById('pause-text');
+                const pauseButton = document.getElementById('pause-button');
+                if (isPaused) {
+                    overlay.style.display = 'block';
+                    pauseText.style.display = 'block';
+                    pauseButton.textContent = '▶️ ПРОДОЛЖИТЬ';
+                } else {
+                    overlay.style.display = 'none';
+                    pauseText.style.display = 'none';
+                    pauseButton.textContent = '⏸️ ПАУЗА';
+                }
+            }
+        });
+
+        // Кнопка следующего уровня
+        document.getElementById('next-level-button').addEventListener('click', nextLevel);
+
+        function updateScoreboardUI() {
+            const pK = playerTowers.find(t=>t.isKing); const pL = playerTowers[0]; const pR = playerTowers[1];
+            const eK = enemyTowers.find(t=>t.isKing); const eL = enemyTowers[0]; const eR = enemyTowers[1];
+            document.getElementById('p-king').innerText = pK && pK.hp > 0 ? Math.floor(pK.hp) : 'УНИЧТОЖЕНА';
+            document.getElementById('p-prin').innerText = `${pL&&pL.hp>0?Math.floor(pL.hp):'0'} / ${pR&&pR.hp>0?Math.floor(pR.hp):'0'}`;
+            document.getElementById('e-king').innerText = eK && eK.hp > 0 ? Math.floor(eK.hp) : 'УНИЧТОЖЕНА';
+            document.getElementById('e-prin').innerText = `${eL&&eL.hp>0?Math.floor(eL.hp):'0'} / ${eR&&eR.hp>0?Math.floor(eR.hp):'0'}`;
+        }
+
+        function checkWinCondition() {
+            if (gameEnded) return;
+            const pKing = playerTowers.find(t => t.isKing);
+            const eKing = enemyTowers.find(t => t.isKing);
+            
+            if (!pKing || pKing.hp <= 0) {
+                endGame("ПОРАЖЕНИЕ! 💀", "#ff4444", false);
+            } else if (!eKing || eKing.hp <= 0) {
+                if (currentLevel < Object.keys(levelConfig).length) {
+                    endGame("ПОБЕДА! 🏆", "#ffd700", true);
+                } else {
+                    endGame("АБСОЛЮТНАЯ ПОБЕДА! 👑", "#ffd700", false);
+                }
+            }
+        }
+
+        function endGame(text, color, showNextButton) {
+            gameEnded = true;
+            const msg = document.getElementById('winner-message');
+            msg.innerText = text;
+            msg.style.borderColor = color;
+            msg.style.display = 'block';
+            
+            if (showNextButton) {
+                const nextBtn = document.getElementById('next-level-button');
+                nextBtn.style.display = 'block';
+                nextBtn.innerText = `▶ УРОВЕНЬ ${currentLevel + 1}: ${levelConfig[currentLevel + 1].name}`;
+            }
+        }
+
+        let lastTime = performance.now();
+        function animate() {
+            requestAnimationFrame(animate);
+            const now = performance.now();
+            const delta = Math.min((now - lastTime) / 1000, 0.1);
+            lastTime = now;
+            
+            updateGame(delta);
+            enemyAI(delta);
+            
+            controls.update();
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Инициализация первого уровня
+        initLevel();
+        animate();
+    </script>
+</body>
+</html>
